@@ -1553,7 +1553,7 @@ const R={
   ecg:{render:renderECG,read:readECG,h:W=>ecgLayout(W).H},
   arrest:{render:renderArrest,read:readArrest,h:W=>arrestLayout6(W).H},
   quench:{render:renderQuench,read:readQuench,h:W=>quenchLayout(W).H}};
-let cur=-1, st=null, anim=null;
+let cur=-1, st=null, anim=null, READY=false, WANT=null;   // READY: the pictures are decoded and may be drawn; WANT: a card asked for before that
 function initState(c){
   if(c.id==='pull') return {z:PULL_POS.door,pos:'door',shield:'sh',shT:1};
   if(c.id==='twist') return {z:PULL_POS.door,pos:'door',len:'l1'};
@@ -1606,6 +1606,7 @@ function buildCtrls(c){
 }
 function srcLine(k){ const s=SRC[k]; return `<li>${esc(s.cite)} <span class="st">${esc(s.status)}.</span> <a href="${s.url}" target="_blank" rel="noopener">Open the source</a></li>`; }
 function openCard(i){
+  if(!READY){ WANT=i; return; }   // nothing is drawn before the pictures are ready; a card tapped that early opens as soon as they are
   cur=i; const c=CARDS[i]; st=initState(c);
   $('etopic').textContent=c.topic; $('etitle').textContent=c.title; $('etldr').textContent=c.tldr; $('elede').textContent=c.lede;
   $('ebody').innerHTML=c.body.map(b=>b.h?`<h3>${esc(b.h)}</h3>`:`<p>${esc(b.p)}</p>`).join('');
@@ -1667,7 +1668,7 @@ function buildLanding(){
 $('back').addEventListener('click',openLanding);
 $('prev').addEventListener('click',()=>{ if(cur>0) openCard(cur-1); });
 $('next').addEventListener('click',()=>{ if(cur<CARDS.length-1) openCard(cur+1); else openLanding(); });
-let rz=null; window.addEventListener('resize',()=>{ clearTimeout(rz); rz=setTimeout(()=>{ if(cur>=0) draw(); else drawHero(); },60); });
+let rz=null; window.addEventListener('resize',()=>{ clearTimeout(rz); rz=setTimeout(()=>{ if(!READY) return; if(cur>=0) draw(); else drawHero(); },60); });   // a change of size while the pictures are still loading draws nothing: the first draw follows the load
 /* test hooks */
 window.__open=openCard; window.__set=setCtrl; window.__state=()=>st; window.__landing=openLanding; window.__draw=()=>{ if(cur>=0) draw(); };
 window.__qa=on=>{ QA_NOLABELS=!!on; if(cur>=0) draw(); };
@@ -1676,7 +1677,7 @@ window.__pull=(z,sh)=>pullAt(z,sh);
 window.__mhd=f=>{ let mx=0; for(let i=0;i<=80;i++) mx=Math.max(mx,mhd(TJ+i/1000,f,1)); return {j:mhd(TJ,f,1),st:mx}; };
 window.__stmax=f=>{ let mx=0; for(let i=0;i<=80;i++) mx=Math.max(mx,mhd(TJ+i/1000,f,ecgScale('home',f))); return mx; };
 buildLanding();
-(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>Promise.all(['13px SSCap','italic 13px SSCap','600 13px SSCap','17px SSText','italic 17px SSText','600 17px SSText','600 40px SSDisp','700 40px SSDisp'].map(f=>document.fonts.load(f).catch(()=>null)))).then(()=>brLoad()).then(()=>{ openLanding(); document.body.setAttribute('data-ready','1'); });
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>Promise.all(['13px SSCap','italic 13px SSCap','600 13px SSCap','17px SSText','italic 17px SSText','600 17px SSText','600 40px SSDisp','700 40px SSDisp'].map(f=>document.fonts.load(f).catch(()=>null)))).then(()=>brLoad()).then(()=>{ READY=true; openLanding(); if(WANT!==null){ const i=WANT; WANT=null; openCard(i); } document.body.setAttribute('data-ready','1'); },e=>{ READY=true; if(WANT!==null){ const i=WANT; WANT=null; setTimeout(()=>openCard(i),0); } throw e; });   // if the pictures cannot be decoded, the page is left to behave as it did before this guard: cards open, and a drawing that fails shows in the error pill
 })();
 </script>
 </body>
